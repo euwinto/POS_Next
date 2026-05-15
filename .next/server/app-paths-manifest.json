@@ -1,0 +1,11 @@
+{
+  "/api/menu/route": "app/api/menu/route.js",
+  "/api/logout/route": "app/api/logout/route.js",
+  "/api/master/role/route": "app/api/master/role/route.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
+  "/api/master/menu/route": "app/api/master/menu/route.js",
+  "/login/page": "app/login/page.js",
+  "/api/master/rolemenu/route": "app/api/master/rolemenu/route.js",
+  "/dashboard/master/rolemenu/page": "app/dashboard/master/rolemenu/page.js",
+  "/dashboard/page": "app/dashboard/page.js"
+}

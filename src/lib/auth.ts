@@ -1,0 +1,186 @@
+import { AuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { connectDB } from "@/lib/db";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+
+export const authOptions: AuthOptions = {
+  providers: [
+    CredentialsProvider({
+      name: "credentials",
+
+      credentials: {
+        username: {
+          label: "Username",
+          type: "text",
+        },
+
+        password: {
+          label: "Password",
+          type: "password",
+        },
+      },
+
+      async authorize(credentials, req) {
+        const sessionToken = crypto.randomUUID();
+        const ip =
+          req?.headers?.["x-forwarded-for"] ||
+          req?.headers?.["x-real-ip"] ||
+          "UNKNOWN";
+        if (!credentials) {
+          throw new Error("Credentials kosong");
+        }
+
+        const pool = await connectDB();
+
+        const result = await pool
+          .request()
+          .input("username", credentials.username).query(`
+            SELECT *
+            FROM UserID
+            WHERE Username = @username
+          `);
+
+        const user = result.recordset[0];
+
+        if (!user) {
+          if (!user) {
+            await pool
+              .request()
+              .input("Username", credentials.username)
+              .input("StatusLogin", "LOGIN FAILED USER NOT FOUND")
+              .input("LoginTime", new Date())
+              .input("IPAddress", ip).query(`
+      INSERT INTO HsUserID
+      (
+        Username,
+        LoginTime,
+        StatusLogin,
+        IPAddress
+      )
+      VALUES
+      (
+        @Username,
+        GETDATE(),
+        @StatusLogin,
+        @IPAddress
+      )
+    `);
+
+            throw new Error("User tidak ditemukan");
+          }
+          throw new Error("User tidak ditemukan");
+        }
+
+        const validPassword = await bcrypt.compare(
+          credentials.password,
+          user.Password
+        );
+        // console.log("INPUT :", credentials.password);
+        // console.log("DB :", user.Password);
+        // console.log("VALID :", validPassword);
+
+        if (!validPassword) {
+          await pool
+            .request()
+            .input("Username", credentials.username)
+            .input("StatusLogin", "LOGIN FAILED")
+            .input("LoginTime", new Date())
+            .input("IPAddress", ip).query(`
+              INSERT INTO HsUserID
+              (
+                Username,
+                LoginTime,
+                StatusLogin,
+                IPAddress
+              )
+              VALUES
+              (
+                @Username,
+                GETDATE(),
+                @StatusLogin,
+                @IPAddress
+              )
+            `);
+          throw new Error("Password salah");
+        }
+
+        await pool
+          .request()
+          .input("Username", user.Username)
+          .input("Nama", user.Nama)
+          .input("Role", user.Role || "KASIR")
+          .input("StatusLogin", "LOGIN SUCCESS")
+          .input("LoginTime", new Date())
+          .input("IPAddress", ip)
+          .input("SessionToken", sessionToken).query(`
+    INSERT INTO HsUserID
+    (
+      Username,
+      Nama,
+      Role,
+      LoginTime,
+      StatusLogin,
+      IPAddress,
+      SessionToken
+    )
+    VALUES
+    (
+      @Username,
+      @Nama,
+      @Role,
+      GETDATE(),
+      @StatusLogin,
+      @IPAddress,
+      @SessionToken
+    )
+  `);
+        return {
+          id: user.ID.toString(),
+          name: user.Nama,
+          email: user.Username,
+
+          username: user.Username,
+          nama: user.Nama,
+          role: user.Role || "KASIR",
+
+          sessionToken,
+        };
+      },
+    }),
+  ],
+
+  session: {
+    strategy: "jwt",
+  },
+
+  pages: {
+    signIn: "/login",
+  },
+
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.username = user.username;
+        token.nama = user.nama;
+        token.role = user.role;
+        token.sessionToken = user.sessionToken;
+      }
+
+      return token;
+    },
+
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.username = token.username as string;
+        session.user.nama = token.nama as string;
+        session.user.role = token.role as string;
+        session.user.sessionToken = token.sessionToken as string;
+      }
+
+      return session;
+    },
+  },
+
+  secret: process.env.NEXTAUTH_SECRET,
+};
