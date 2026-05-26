@@ -7,6 +7,7 @@ declare module "next-auth" {
       nama: string;
       role: string;
       sessionToken: string;
+      mustChangePassword: boolean;
     } & DefaultSession["user"];
   }
 
@@ -15,6 +16,7 @@ declare module "next-auth" {
     nama: string;
     role: string;
     sessionToken: string;
+    mustChangePassword: boolean;
   }
 }
 
@@ -24,5 +26,6 @@ declare module "next-auth/jwt" {
     nama: string;
     role: string;
     sessionToken: string;
+    mustChangePassword: boolean;
   }
 }

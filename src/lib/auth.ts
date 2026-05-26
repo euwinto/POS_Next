@@ -72,6 +72,38 @@ export const authOptions: AuthOptions = {
           throw new Error("User tidak ditemukan");
         }
 
+        // CEK USER AKTIF
+        if (user.IsActive === false || user.IsActive === 0) {
+          await pool
+            .request()
+            .input("Username", credentials.username)
+            .input("Nama", user.Nama)
+            .input("Role", user.Role)
+            .input("StatusLogin", "LOGIN FAILED USER NON ACTIVE")
+            .input("IPAddress", ip).query(`
+      INSERT INTO HsUserID
+      (
+        Username,
+        Nama,
+        Role,
+        LoginTime,
+        StatusLogin,
+        IPAddress
+      )
+      VALUES
+      (
+        @Username,
+        @Nama,
+        @Role,
+        GETDATE(),
+        @StatusLogin,
+        @IPAddress
+      )
+    `);
+
+          throw new Error("User non aktif");
+        }
+
         const validPassword = await bcrypt.compare(
           credentials.password,
           user.Password
@@ -144,6 +176,7 @@ export const authOptions: AuthOptions = {
           nama: user.Nama,
           role: user.Role || "KASIR",
 
+          mustChangePassword: user.MustChangePassword,
           sessionToken,
         };
       },
@@ -165,6 +198,7 @@ export const authOptions: AuthOptions = {
         token.nama = user.nama;
         token.role = user.role;
         token.sessionToken = user.sessionToken;
+        token.mustChangePassword = user.mustChangePassword;
       }
 
       return token;
@@ -176,6 +210,7 @@ export const authOptions: AuthOptions = {
         session.user.nama = token.nama as string;
         session.user.role = token.role as string;
         session.user.sessionToken = token.sessionToken as string;
+        session.user.mustChangePassword = token.mustChangePassword as boolean;
       }
 
       return session;
